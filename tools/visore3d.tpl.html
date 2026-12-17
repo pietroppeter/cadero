@@ -64,14 +64,11 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .nota-regola { margin: 0; color: var(--muted); font-size: 13.5px; max-width: 70ch; }
 .nota-regola b { color: var(--accent); font-weight: 500; }
 .nota-regola .male { color: #b4472f; }
-/* la lampada: campioni di colore della Tolomeo e i cursori del pannello "Muovi" */
+/* la lampada: campioni di colore della Tolomeo */
 .campioni { display: contents; }
 .campioni[hidden] { display: none; }
 .campione span { display: inline-block; width: 13px; height: 13px; border-radius: 50%;
   border: 1px solid var(--line); vertical-align: -2px; margin-right: 5px; }
-.righe-muovi { display: grid; grid-template-columns: max-content minmax(8em, 22em) 4.5em; gap: 8px 10px; align-items: center; }
-.righe-muovi input { width: 100%; accent-color: var(--accent); }
-.righe-muovi .cm { color: var(--muted); font: 500 13px var(--mono); font-variant-numeric: tabular-nums; }
 </style>
 
 <div class="wrap">
@@ -119,10 +116,10 @@ __BACK__
     </div>
     <div class="group" id="g-lampada" role="group" aria-label="Lampada">
       <span class="label">Lampada</span>
-      <button id="l-sfera" type="button" aria-pressed="true" title="L'applique con base gialla e sfera di vetro bianco">Sfera</button>
-      <button id="l-tolomeo" type="button" aria-pressed="false" title="Artemide Tolomeo Micro da parete (De Lucchi e Fassina) sullo stesso attacco: trascinala per spostarla">Tolomeo Micro</button>
+      <button id="l-sfera" type="button" aria-pressed="false" title="L'applique con base gialla e sfera di vetro bianco">Sfera</button>
+      <button id="l-tolomeo" type="button" aria-pressed="true" title="Artemide Tolomeo Micro da parete (De Lucchi e Fassina) sullo stesso attacco. Trascina il riflettore per girare la testa, lo snodo in cima per spostarla, il gomito per spostare il gomito, il disco per alzare l'attacco">Tolomeo Micro</button>
       <span class="campioni" id="l-colori" hidden></span>
-      <button id="l-muovi" type="button" aria-pressed="false" hidden aria-controls="muovi" title="I cursori dei bracci, della testa e dell'attacco">Muovi</button>
+      <button id="l-rimetti" type="button" hidden title="La Tolomeo torna nella posa di partenza">Rimetti</button>
     </div>
     <div class="group" id="g-mobile" role="group" aria-label="Mobile">
       <span class="label">Mobile</span>
@@ -152,7 +149,6 @@ __BACK__
     </div>
   </div>
   <div class="regola" id="regola" hidden></div>
-  <div class="regola" id="muovi" hidden></div>
   <section class="tavola" aria-label="La tavola">
     <div class="riga"><h2>La tavola</h2><button type="button" id="scarica-tavola">Scarica SVG</button></div>
     __TAVOLA__

@@ -449,10 +449,10 @@ proc geometria(p: Part): BufferGeometry =
 # girare un gruppo porta con sé tutto quello che viene dopo (come la lampada vera).
 # Nel gruppo radice `x` va via dal muro, `y` in su (le misure di `tolomeo.nim`: u, v).
 type Snodi = object
-  radice, gira, basso, gomito, testa, giraTesta: Group
+  radice, gira, basso, gomito, testa, giraTesta, inclina: Group
 
 var
-  lampadaTipo = "sfera"          ## "sfera" o "tolomeo": quale lampada si vede
+  lampadaTipo = "tolomeo"        ## "sfera" o "tolomeo": quale lampada si vede (Pietro: la Tolomeo)
   snodi: Snodi                   ## della scena di ora (radice nil: niente lampada)
   posaT = posaLettura()          ## come è messa la Tolomeo (resta cambiando modello)
   alzataT = 0.0                  ## quanto è spostato l'attacco in su (+) o in giù (−), in cm
@@ -460,15 +460,16 @@ var
   attaccoZ = 0.0                 ## l'altezza dell'attacco da terra, senza `alzataT`
   zMaterasso = 0.0               ## il sopra del materasso, per dire a che altezza è la testa
   dMuroT = 90.0                  ## dal centro del disco al muro di fondo (il braccio non ci entra)
-  matTolomeo, matAcciaio, matLampadina: Material
+  matTolomeo, matAcciaio, matLampadina, matPresa: Material
   faro: Light                    ## la luce della Tolomeo: un cono dalla lampadina
-  scriviPosa: proc ()            ## rimette i cursori del pannello "Muovi" (se c'è)
 
 proc materialiTolomeo() =
   matTolomeo = newMeshStandardMaterial(js{color: 0xc9cdd2, metalness: 0.55, roughness: 0.32,
                                           side: DoubleSide()})
   matAcciaio = newMeshStandardMaterial(js{color: 0xdadde0, metalness: 0.6, roughness: 0.2})
   matLampadina = newMeshStandardMaterial(js{color: 0xfffaf0, emissive: 0xffe2a8, emissiveIntensity: 0.6})
+  # le prese invisibili: trasparenti, così le misure e i tocchi sul mobile le attraversano
+  matPresa = newMeshBasicMaterial(js{transparent: true, opacity: 0, depthWrite: false})
 
 proc coloraTolomeo(i: int) =
   coloreT = i
@@ -504,8 +505,9 @@ proc posaTolomeo() =
   snodi.gira.rotation.y = degToRad(p.gira)
   snodi.basso.rotation.z = -degToRad(p.basso)
   snodi.gomito.rotation.z = degToRad(p.alto + p.basso)
-  snodi.testa.rotation.z = -degToRad(p.testa + p.alto)
-  snodi.giraTesta.rotation.y = degToRad(p.giraTesta)
+  snodi.testa.rotation.z = -degToRad(p.alto)        # la testa torna in orizzontale...
+  snodi.giraTesta.rotation.y = degToRad(p.giraTesta) # ...gira di lato...
+  snodi.inclina.rotation.z = -degToRad(p.testa)      # ...e si inclina in giù
 
 proc costruisciTolomeo(base: Part; padre: Object3D; fondo: float) =
   ## La Tolomeo sull'attacco della lampada (la faccia della striscia verso il letto,
@@ -533,7 +535,8 @@ proc costruisciTolomeo(base: Part; padre: Object3D; fondo: float) =
   pezzoT(gomito, lungoX(0.45, braccioAlto + codaBraccio, -codaBraccio), matTolomeo, "braccio alto")
   let testa = newGroup(); testa.position.set(braccioAlto, 0, 0); gomito.add(testa)
   let giraTesta = newGroup(); testa.add(giraTesta)
-  pezzoT(giraTesta, newBoxGeometry(2.2, 2.6, 2.2), matTolomeo, "snodo testa")
+  let inclina = newGroup(); giraTesta.add(inclina)
+  pezzoT(inclina, newBoxGeometry(2.2, 2.6, 2.2), matTolomeo, "snodo testa")
   # il riflettore: un profilo girato al tornio, dalla calotta alla bocca (asse x)
   let rb = boccaRiflettore / 2
   let hR = altezzaRiflettore
@@ -544,24 +547,28 @@ proc costruisciTolomeo(base: Part; padre: Object3D; fondo: float) =
   let rifl = newLatheGeometry(profilo, 40)
   rifl.rotateZ(-PI / 2)                  # l'asse y del tornio diventa l'asse x della testa
   rifl.translate(testaAvanti - hR, 0, 0)
-  pezzoT(giraTesta, rifl, matTolomeo, "riflettore")
-  pezzoT(giraTesta, lungoX(1.5, 0.3, testaAvanti - hR - 0.3), matTolomeo, "calotta")
-  pezzoT(giraTesta, newSphereGeometry(1.4, 16, 12).translate(testaAvanti - hR + 3.2, 0, 0),
+  pezzoT(inclina, rifl, matTolomeo, "riflettore")
+  pezzoT(inclina, lungoX(1.5, 0.3, testaAvanti - hR - 0.3), matTolomeo, "calotta")
+  pezzoT(inclina, newSphereGeometry(1.4, 16, 12).translate(testaAvanti - hR + 3.2, 0, 0),
          matLampadina, "lampadina")
   # la luce: un cono largo dalla lampadina verso la bocca
   faro = newSpotLight(0xffc98a, 0, 0, degToRad(55), 0.6, 2)
   faro.position.set(testaAvanti - hR + 3.2, 0, 0)
   let mira = newGroup(); mira.position.set(60, 0, 0)
-  giraTesta.add(mira); giraTesta.add(faro)
+  inclina.add(mira); inclina.add(faro)
   faro.target = mira
   padre.add(r)
+  # le prese per il dito: sfere invisibili (più grandi degli snodi, per il telefono)
+  # sul gomito e sullo snodo della testa; la testa si prende dal riflettore
+  pezzoT(gomito, newSphereGeometry(4.0, 12, 8), matPresa, "presa gomito")
+  pezzoT(testa, newSphereGeometry(3.2, 12, 8), matPresa, "presa snodo")
   snodi = Snodi(radice: r, gira: gira, basso: basso, gomito: gomito, testa: testa,
-                giraTesta: giraTesta)
+                giraTesta: giraTesta, inclina: inclina)
   posaTolomeo()
 
 proc boccaNelMondo(): Vector3 =
   ## il centro della bocca del riflettore, nelle coordinate della scena
-  snodi.giraTesta.localToWorld(newVector3(testaAvanti, 0, 0))
+  snodi.inclina.localToWorld(newVector3(testaAvanti, 0, 0))
 
 # --- dal modello alla scena -------------------------------------------------------
 proc unitaDi(o: Object3D): Unita =
@@ -1304,10 +1311,15 @@ proc avviaVisore*(varianti: Table[string, Model]; cartaDaParati: Carta;
   var ultimoPunto: Intersezione # e l'ultimo punto su una superficie, trascinando
   var dita = 0                  # quante dita sono sullo schermo (con due si zooma)
   proc misurando(): bool = premuto(el("t-misura"))
-  # trascinare la Tolomeo: la testa (o un braccio) porta la bocca del riflettore dove va
-  # il dito, su un piano di fronte alla camera; il supporto a muro sposta l'attacco in
-  # su e in giù. Si ascolta sullo stage prima del canvas, per fermare la rotazione.
-  var trascina = ""            ## "", "testa" o "attacco"
+  # trascinare la Tolomeo (Pietro, 17 dicembre): tre prese, come con la lampada vera.
+  # - la testa (il riflettore): gira e inclina la testa attorno al suo snodo, verso il dito;
+  # - lo snodo in cima (o il braccio alto): si sposta lo snodo, il gomito resta fermo
+  #   (il braccio alto gira attorno al gomito);
+  # - il gomito (o il braccio basso): si sposta il gomito, il braccio alto resta parallelo;
+  # - il disco a muro: l'attacco sale e scende.
+  # Il dito si segue su un piano di fronte alla camera, per il punto preso. Si ascolta
+  # sullo stage prima del canvas, per fermare la rotazione della vista.
+  var trascina = ""            ## "", "testa", "snodo", "gomito" o "attacco"
   var pianoT, normaleT: Vector3
   var zPartenza, alzataPartenza: float
   proc suPiano(ev: PointerEv): Vector3 =
@@ -1318,20 +1330,39 @@ proc avviaVisore*(varianti: Table[string, Model]; cartaDaParati: Carta;
     if abs(den) < 1e-6: return nil
     let t = pianoT.clone().sub(o).dot(normaleT) / den
     o.clone().addScaledVector(d, t)
+  proc presaTolomeo(ev: PointerEv): Intersezione =
+    ## la parte della Tolomeo sotto il dito (prese invisibili comprese), se niente del
+    ## mobile le sta davanti
+    mira(ev)
+    var lampada: Intersezione = nil
+    for k in ray.intersectObject(snodi.radice, true):
+      if not k.`object`.isMesh: continue
+      if lampada == nil: lampada = k
+      # una presa (gomito, snodo) appena dietro la prima superficie vince: è il punto
+      # che il dito voleva prendere, anche se il riflettore lo copre un poco
+      elif nomeDi(k.`object`).startsWith("tolomeo: presa") and
+          k.distance - lampada.distance < 6: (lampada = k; break)
+    if lampada == nil: return nil
+    let davanti = colpito(ev)
+    if davanti != nil and not nomeDi(davanti.`object`).startsWith("tolomeo") and
+        davanti.distance < lampada.distance - 0.5: return nil
+    lampada
   stage.addEventListener("pointerdown", proc (e: Event) =
     let ev = cast[PointerEv](e)
     trascina = ""
     if snodi.radice == nil or not visibile(snodi.radice) or misurando() or
         premuto(el("t-venatura")): return
-    let h = colpito(ev)
+    let h = presaTolomeo(ev)
     if h == nil: return
-    let nome = nomeDi(h.`object`)
-    if not nome.startsWith("tolomeo"): return
-    trascina = if nome in ["tolomeo: supporto a muro", "tolomeo: staffa", "tolomeo: perno"]: "attacco"
-               else: "testa"
+    let nome = nomeDi(h.`object`).substr("tolomeo: ".len)
+    trascina = case nome
+      of "supporto a muro", "staffa", "perno": "attacco"
+      of "presa gomito", "gomito", "braccio basso", "molla", "innesto": "gomito"
+      of "presa snodo", "snodo testa", "braccio alto": "snodo"
+      else: "testa"                # riflettore, calotta, lampadina
     controls.enabled = false
     normaleT = controls.target.clone().sub(camera.position).normalize()
-    pianoT = if trascina == "testa": boccaNelMondo() else: h.point.clone()
+    pianoT = h.point.clone()
     zPartenza = pianoT.y
     alzataPartenza = alzataT, true)
   proc fineTrascina() =
@@ -1388,17 +1419,32 @@ proc avviaVisore*(varianti: Table[string, Model]; cartaDaParati: Carta;
     if trascina.len > 0 and down.attivo and dita == 1:
       let q = suPiano(ev)
       if q == nil: return
-      if trascina == "attacco":
+      case trascina
+      of "attacco":
         alzataT = clamp(alzataPartenza + q.y - zPartenza, -30.0, 40.0)
-      else:
-        # il punto nel riferimento del supporto: x via dal muro, y su, z di lato
+      of "gomito":
+        # il punto nel riferimento del supporto (x via dal muro, y su, z di lato): il
+        # braccio basso gira e si inclina verso il dito
         let l = snodi.radice.worldToLocal(q.clone())
-        let (dx, dz) = (l.x - pernoFuori, l.z)
+        let (dx, dy, dz) = (l.x - pernoFuori, l.y - pernoSopra, l.z)
         posaT.gira = radToDeg(arctan2(-dz, dx)).dentro(limiteGira)
         let th = degToRad(posaT.gira)
-        posaT = posaT.versoBocca(pernoFuori + dx * cos(th) - dz * sin(th), l.y)
+        posaT.basso = radToDeg(arctan2(dx * cos(th) - dz * sin(th), dy)).dentro(limiteBasso)
+      of "snodo":
+        # nel piano del braccio (riferimento `gira`): il braccio alto punta al dito
+        let l = snodi.gira.worldToLocal(q.clone())
+        let g = posaT.gomito
+        posaT.alto = radToDeg(arctan2(l.y - (g.v - pernoSopra),
+                                      l.x - (g.u - pernoFuori))).dentro(limiteAlto)
+      else:
+        # la testa punta verso il dito, attorno al suo snodo (riferimento `gira`)
+        let l = snodi.gira.worldToLocal(q.clone())
+        let sn = posaT.snodo
+        let (dx, dy, dz) = (l.x - (sn.u - pernoFuori), l.y - (sn.v - pernoSopra), l.z)
+        if hypot(hypot(dx, dz), dy) > 2:
+          posaT.giraTesta = radToDeg(arctan2(-dz, dx)).dentro(limiteGiraTesta)
+          posaT.testa = radToDeg(arctan2(-dy, hypot(dx, dz))).dentro(limiteTesta)
       posaTolomeo()
-      if scriviPosa != nil: scriviPosa()
       status.textContent = cstring(altezzaTesta())
       return
     if misurando():
@@ -1448,42 +1494,17 @@ proc avviaVisore*(varianti: Table[string, Model]; cartaDaParati: Carta;
     betulla = not premuto(tBetulla)
     tBetulla.premi(betulla)
     for (m, p) in legni: vestiBetulla(m, p))
-  # la lampada: la sfera o la Tolomeo Micro, con i suoi colori e il pannello "Muovi"
+  # la lampada: la Tolomeo Micro (di base, Pietro) o la sfera; per la Tolomeo i colori e "Rimetti"
   let tSfera = el("l-sfera")
   let tTolomeo = el("l-tolomeo")
-  let tMuovi = el("l-muovi")
-  let muovi = el("muovi")
+  let tRimetti = el("l-rimetti")
   let campioni = el("l-colori")
-  # i cursori del pannello: (id, etichetta, min, max, passo)
-  const cursori = [("gira", "Gira il braccio", -90.0, 90.0, 1.0),
-                   ("basso", "Braccio basso", -10.0, 90.0, 1.0),
-                   ("alto", "Braccio alto", -75.0, 85.0, 1.0),
-                   ("testa", "Testa in giù", -60.0, 120.0, 1.0),
-                   ("giraTesta", "Gira la testa", -90.0, 90.0, 1.0),
-                   ("attacco", "Attacco su/giù", -30.0, 40.0, 0.5)]
-  proc valoreCursore(id: string): float =
-    case id
-    of "gira": posaT.gira
-    of "basso": posaT.basso
-    of "alto": posaT.alto
-    of "testa": posaT.testa
-    of "giraTesta": posaT.giraTesta
-    else: alzataT
-  proc scriviCursori() =
-    if muovi == nil: return
-    for (id, _, _, _, _) in cursori:
-      let c = el("mt-" & id)
-      if c != nil:
-        c.valore = valoreCursore(id)
-        el("mt-" & id & "-n").textContent = cstring(numero(valoreCursore(id)) &
-                                                    (if id == "attacco": " cm" else: "°"))
   proc mostraLampada() =
     let tol = lampadaTipo == "tolomeo"
     if tSfera != nil: tSfera.premi(not tol)
     if tTolomeo != nil: tTolomeo.premi(tol)
     if campioni != nil: campioni.nascosto(not tol)
-    if tMuovi != nil: tMuovi.nascosto(not tol)
-    if muovi != nil: muovi.nascosto(not (tol and tMuovi != nil and premuto(tMuovi)))
+    if tRimetti != nil: tRimetti.nascosto(not tol)
     if not premuto(tLampada): tLampada.premi(true)
     applyToggles()
   if tSfera != nil and tTolomeo != nil:
@@ -1494,7 +1515,8 @@ proc avviaVisore*(varianti: Table[string, Model]; cartaDaParati: Carta;
           lampadaTipo = tipo
           mostraLampada()
           status.textContent = cstring(if tipo == "tolomeo":
-            "Tolomeo Micro da parete: trascina la testa per spostarla, il disco per alzarla. " & altezzaTesta()
+            "Tolomeo Micro: trascina il riflettore per girare la testa, lo snodo in cima per spostarla, " &
+            "il gomito per spostare il gomito, il disco per alzare l'attacco. " & altezzaTesta()
             else: "Lampada a sfera"))
   if campioni != nil:
     # un campione per colore: prima le sei finiture ufficiali, poi l'edizione Matte
@@ -1517,41 +1539,12 @@ proc avviaVisore*(varianti: Table[string, Model]; cartaDaParati: Carta;
           let c = coloriTolomeo[i]
           status.textContent = cstring("Tolomeo Micro " & c.nome.toLowerAscii & " (" & c.ufficiale &
             (if c.codice.len > 0: ", " & c.codice else: "") & ")"))
-  if muovi != nil:
-    var righe = "<div class=\"righe-muovi\">"
-    for (id, nome, mn, mx, passo) in cursori:
-      righe.add "<label for=\"mt-" & id & "\">" & nome & "</label>" &
-        "<input id=\"mt-" & id & "\" type=\"range\" min=\"" & $mn & "\" max=\"" & $mx &
-        "\" step=\"" & $passo & "\"><span class=\"cm\" id=\"mt-" & id & "-n\"></span>"
-    righe.add "</div><p class=\"nota-regola\">Si può anche trascinare la lampada nella scena: " &
-      "la testa porta con sé i due bracci (fin dove arrivano), il disco a muro sposta l'attacco. " &
-      "Misure del sito Artemide: estesa fino a 73 in lunghezza e 74 in altezza; bracci e testa " &
-      "presi in scala dalla foto ufficiale.</p>" &
-      "<button type=\"button\" id=\"mt-partenza\">Come all'inizio</button>"
-    muovi.html = cstring(righe)
-    for (id, _, _, _, _) in cursori:
-      closureScope:
-        let id = id
-        el("mt-" & id).addEventListener("input", proc (ev: Event) =
-          let v = el("mt-" & id).valore
-          case id
-          of "gira": posaT.gira = v
-          of "basso": posaT.basso = v
-          of "alto": posaT.alto = v
-          of "testa": posaT.testa = v
-          of "giraTesta": posaT.giraTesta = v
-          else: alzataT = v
-          posaTolomeo(); scriviCursori()
-          status.textContent = cstring(altezzaTesta()))
-    el("mt-partenza").addEventListener("click", proc (ev: Event) =
+  # "Rimetti": la lampada torna nella posa di partenza
+  if tRimetti != nil:
+    tRimetti.addEventListener("click", proc (ev: Event) =
       posaT = posaLettura(); alzataT = 0
-      posaTolomeo(); scriviCursori()
+      posaTolomeo()
       status.textContent = cstring(altezzaTesta()))
-    scriviCursori()
-    scriviPosa = scriviCursori
-  if tMuovi != nil:
-    tMuovi.addEventListener("click", proc (ev: Event) =
-      tMuovi.premi(not premuto(tMuovi)); mostraLampada())
   if tSfera != nil: mostraLampada()
   # senza la lampada nel modello (la nostra idea) il gruppo non serve
   if el("g-lampada") != nil: el("g-lampada").nascosto(snodi.radice == nil)
