@@ -100,6 +100,13 @@ Pietro è nuovo al CAD: il codice deve restare piccolo e leggibile, commentato i
   della risega, la sfera 1 sotto il primo scaffale della testata alta più `alzataLampada` (20) (anche con la testata
   bassa). Il visore le disegna per nome come capsula e sfera (`geometria`), le mostra con
   "Lampada"; "Sera" abbassa le luci (`luci`), un tocco sulla lampada la accende o spegne.
+- La Tolomeo Micro (Pietro, 17 dicembre): gruppo "Lampada" del visore, "Sfera" (la lampada di prima, di
+  base) o "Tolomeo Micro" (Artemide, versione da parete) sullo stesso attacco (`lampada: base`). Misure,
+  colori (6 ufficiali con codice + 5 dell'edizione Color Matte, a parete non confermata) e cinematica in
+  `src/cadero/tolomeo.nim` (puro Nim, testato): angoli assoluti in `Posa`, `versoBocca` muove i due bracci
+  come un compasso. Lunghezze dei bracci e testa = ipotesi in scala dalla foto ufficiale, tornano con gli
+  ingombri ufficiali (73 × 74). Il visore la costruisce (non è nel `Model`): un gruppo per snodo
+  (`Snodi`), trascinabile (testa: bracci; disco: attacco su/giù) e con il pannello "Muovi" (cursori).
 - Il visore parte dai pulsanti premuti nella pagina (`tools/visore3d.tpl.html`): per i falegnami
   3 orizzontali, testata alta, vani alti, pannello a L, nicchia, lampada (Pietro, 7/11).
   `docsrc/visore3d.nim` genera tutte le tavole dei tagli anche per questa combinazione.
