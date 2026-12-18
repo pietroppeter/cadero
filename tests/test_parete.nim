@@ -1,5 +1,5 @@
 import std/unittest
-import std/[strutils, sequtils]
+import std/[strutils, sequtils, math]
 import ../src/cadero, ../models/parete
 
 let p = rilievo()
@@ -493,3 +493,24 @@ suite "falegnami, versione 2 (16 novembre)":
         if q.name in ["frontale gavone", "pannello colonna", "fianco libreria", "schiena libreria",
                       "fianco cassone"]:
           check q.verso == venVerticale
+
+import ../src/cadero/tolomeo
+suite "la Tolomeo Micro da parete (misure Artemide)":
+  test "tutta estesa torna con gli ingombri ufficiali (73 × 74)":
+    # in lunghezza: bracci in orizzontale, testa dritta avanti
+    check abs(Posa(basso: 90, alto: 0, testa: 0).estensione.lunghezza - estesaLunghezza) < 1
+    # in altezza: bracci in verticale, testa dritta avanti (dal fondo del disco)
+    check abs(Posa(basso: 0, alto: 90, testa: 0).estensione.altezza - estesaAltezza) < 1
+  test "i colori: sei della pagina ufficiale (con il codice), cinque Matte":
+    check coloriTolomeo.countIt(not it.matte and it.codice.len > 0) == 6
+    check coloriTolomeo.countIt(it.matte) == 5
+  test "trascinando, la bocca va dove si vuole (se ci arriva)":
+    let p = posaLettura().versoBocca(40, 20)
+    check abs(p.bocca.u - 40) < 0.01 and abs(p.bocca.v - 20) < 0.01
+    # troppo lontano: i bracci si stendono verso il punto, senza superare i limiti
+    let q = posaLettura().versoBocca(200, 0)
+    check q.basso <= limiteBasso.max and q.bocca.u < estesaLunghezza
+  test "girando verso il muro di fondo il braccio si ferma prima di toccarlo":
+    let p = Posa(gira: -40, basso: 40, alto: 0, testa: 30).conMuro(7)
+    for (q, aria) in [(p.gomito, 1.0), (p.snodo, 1.5), (p.bocca, boccaRiflettore / 2)]:
+      check (q.u - pernoFuori) * sin(degToRad(-p.gira)) <= 7 - aria + 1e-6
