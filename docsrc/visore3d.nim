@@ -61,9 +61,11 @@ nbInit(theme = temaVuoto, renderer = renderVisore(PaginaVisore(
     "<em>Versione</em> passa dal progetto aggiornato dei falegnami (<b>v2</b>, 16 novembre, il punto di partenza) alle loro prime tavole " &
     "con le nostre modifiche (<b>v1</b>, 3 novembre). " &
     "Nella v1 <em>Fronte</em> cambia come è diviso il pannello frontale (a croce o in 3 orizzontali) e <em>Cornice</em> rimette le spalle ai lati. " &
-    "<em>Lampada</em> sceglie tra la <b>Tolomeo Micro</b> da parete di Artemide (di base; misure e colori del sito ufficiale) e la sfera. " &
+    "<em>Lampada</em> sceglie tra la <b>Tolomeo Micro</b> da parete di Artemide (di base; misure e colori del sito ufficiale), la <b>Minibox</b> e la sfera. " &
     "La Tolomeo si muove trascinandola: il riflettore gira la testa, lo snodo in cima la sposta (il gomito resta fermo), " &
     "il gomito sposta il gomito, il disco a muro alza o abbassa l'attacco; <em>Rimetti</em> la riporta com'era. " &
+    "C'è anche la <b>Minibox</b> da parete di Stilnovo (Aulenti e Castiglioni, misure del disegno ufficiale): presa dal bordo del disco da cui esce la luce, la testa gira sul magnete; " &
+    "presa dal lato del cavo, si stacca e si appoggia dove si vuole, fin dove arriva il cavo (vicino al suo posto il magnete la riprende). " &
     "Trascina per ruotare, pizzica o usa la rotella per lo zoom, trascina con due dita (o tasto destro) per spostarti. " &
     "Il modello è generato dal codice Nim di Caderò a partire dalle tavole dei falegnami; misure rilevate e ipotesi " &
     "sono nel <a href=\"modello_falegnami.html\">documento del modello</a>. La nostra idea di partenza: " &
