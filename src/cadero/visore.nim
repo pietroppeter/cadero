@@ -608,8 +608,8 @@ proc pezzoM(padre: Object3D; g: BufferGeometry; m: Material; nome: string): Mesh
 proc v3(p: Punto3): Vector3 = newVector3(p.x, p.y, p.z)
 
 proc cavoMinibox() =
-  ## Il cavo, dall'uscita sul corpo al dietro della testa: attaccata fa un piccolo
-  ## arco sopra il corpo (il resto è dentro); staccata pende, tanto più quanto è lento.
+  ## Il cavo, dall'uscita sul corpo al dietro della testa: attaccata non si vede (è
+  ## dietro la testa); staccata pende, tanto più quanto è lento.
   let a = uscitaCavo()
   let b = posaM.retroTesta
   let d = (b - a).lungo
@@ -624,6 +624,7 @@ proc cavoMinibox() =
   else:
     mini.cavo.geometry.dispose()
     mini.cavo.geometry = g
+  mini.cavo.visible = not posaM.attaccata
 
 proc posaMiniScena() =
   ## mette la testa come dice `posaM` e rifà il cavo
@@ -640,33 +641,35 @@ proc costruisciMinibox(base: Part; padre: Object3D; fondo: float) =
   dMuroM = fondo - (base.y + base.d / 2)
   r.position.set(base.x + base.w, base.z + base.h / 2, -(base.y + base.d / 2))
   r.rotation.y = PI                       # x della lampada (via dal muro) = −x del mobile
-  # il corpo: una scatola con gli spigoli davanti arrotondati (profilo di fianco, estruso)
-  let profilo = newShape().roundRect(0, -altezzaCorpo / 2, profonditaMinibox, altezzaCorpo, 1.6)
-  let corpo = newExtrudeGeometry(profilo, js{depth: larghezzaMinibox, bevelEnabled: false,
+  # il corpo: una scatola stretta e alta, in verticale, gli spigoli davanti arrotondati
+  # (profilo di fianco, estruso per la larghezza)
+  let profilo = newShape().roundRect(0, -altezzaCorpo / 2, profonditaCorpo, altezzaCorpo, 1.2)
+  let corpo = newExtrudeGeometry(profilo, js{depth: larghezzaCorpo, bevelEnabled: false,
                                              curveSegments: 10})
-  corpo.translate(0, 0, -larghezzaMinibox / 2)
+  corpo.translate(0, 0, -larghezzaCorpo / 2)
   pezzoM(r, corpo, matMinibox, "corpo")
-  # il magnete dove si appoggia la testa e il foro da cui esce il cavo
-  let c0 = centroAttaccata()
-  pezzoM(r, newCylinderGeometry(1.3, 1.3, 0.12, 20).translate(c0.x, altezzaCorpo / 2 + 0.06, 0),
-         matMagnete, "magnete")
-  let u = uscitaCavo()
-  pezzoM(r, newCylinderGeometry(0.55, 0.55, 0.12, 16).translate(u.x, u.y + 0.06, u.z),
-         matMagnete, "magnete")
-  # la testa: cupola dietro, cilindro, diffusore davanti (asse x)
+  # il magnete sulla faccia davanti, dove si appoggia la testa (e da dove esce il cavo)
+  pezzoM(r, lungoX(1.6, 0.12, profonditaCorpo).translate(0, sopraTesta, 0), matMagnete, "magnete")
+  # la testa: mezza sfera dietro, un anello e il diffusore davanti (asse x)
   let testa = newGroup(); r.add(testa)
   let gira = newGroup(); testa.add(gira)
   let inclina = newGroup(); gira.add(inclina)
-  pezzoM(inclina, newSphereGeometry(raggioTesta, 28, 18), matMinibox, "cupola")
+  var quarto: seq[Vector2]
+  for k in 0 .. 12:
+    let a = PI / 2 * k.float / 12
+    quarto.add newVector2(max(0.01, raggioTesta * sin(a)), -raggioTesta * cos(a))
+  let cupola = newLatheGeometry(quarto, 40)
+  cupola.rotateZ(-PI / 2)                # l'asse y del tornio diventa l'asse x della testa
+  pezzoM(inclina, cupola, matMinibox, "cupola")
   pezzoM(inclina, lungoX(raggioTesta, avantiTesta), matMinibox, "testa")
-  pezzoM(inclina, lungoX(raggioTesta * 0.8, 0.2, avantiTesta - 0.1), matDiffusore, "diffusore")
+  pezzoM(inclina, lungoX(raggioTesta * 0.86, 0.15, avantiTesta - 0.05), matDiffusore, "diffusore")
   faroM = newSpotLight(0xffc98a, 0, 0, degToRad(48), 0.6, 2)
   faroM.position.set(avantiTesta, 0, 0)
   let mira = newGroup(); mira.position.set(60, 0, 0)
   inclina.add(mira); inclina.add(faroM)
   faroM.target = mira
   # la presa per il dito: una sfera invisibile più grande della testa
-  pezzoM(inclina, newSphereGeometry(4.5, 14, 10), matPresa, "presa")
+  pezzoM(inclina, newSphereGeometry(raggioTesta + 1.5, 14, 10), matPresa, "presa")
   padre.add(r)
   mini = MiniScena(radice: r, testa: testa, gira: gira, inclina: inclina)
   posaMiniScena()

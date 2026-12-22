@@ -112,7 +112,9 @@ Pietro è nuovo al CAD: il codice deve restare piccolo e leggibile, commentato i
   sfere trasparenti "presa gomito"/"presa snodo". Il braccio non entra nel muro di fondo (`conMuro`).
 - La Minibox (Pietro, 22 dicembre): terza scelta del gruppo "Lampada" (Stilnovo, da parete), sullo stesso
   attacco; la Tolomeo resta quella di base. Misure, 5 colori e movimenti in `src/cadero/minibox.nim` (puro Nim,
-  testato): ingombro delle schede dei rivenditori (10.3 × 13.8 × 15), corpo, testa e cavo = ipotesi. La testa
+  testato): dalle schede dei rivenditori altezza 15, profondità 13.8, diffusore Ø 10.3. Il corpo sta in verticale
+  (Pietro: stretto e alto, 4.5 × 15, 7.8 dal muro = ipotesi), la testa tonda è sulla sua faccia davanti, il dietro a
+  mezza sfera; corpo, testa e cavo = ipotesi. La testa
   (`PosaMinibox`) è attaccata sul magnete o staccata; presa dalla metà del diffusore gira (`guarda`, rotola
   sulla cupola), presa dalla metà dietro o dal cavo si stacca (`staccata`: non nel muro, non nel corpo, entro
   `cavoLungo`); lasciata vicino al suo posto si riaggancia (`riaggancia`), se no cade sulla prima cosa sotto

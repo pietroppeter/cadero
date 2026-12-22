@@ -517,9 +517,9 @@ suite "la Tolomeo Micro da parete (misure Artemide)":
 
 import ../src/cadero/minibox
 suite "la Minibox da parete (Stilnovo)":
-  test "con la testa dritta torna con l'ingombro delle schede (10.3 × 13.8 × 15)":
+  test "con la testa dritta torna con le schede (Ø 10.3, profondità 13.8, altezza 15)":
     let i = PosaMinibox(attaccata: true).ingombro
-    check abs(i.larghezza - larghezzaMinibox) < 0.01
+    check abs(i.larghezza - diametroTesta) < 0.01
     check abs(i.profondita - profonditaMinibox) < 0.01
     check abs(i.altezza - altezzaMinibox) < 0.01
   test "le cinque finiture lucide":
@@ -536,8 +536,8 @@ suite "la Minibox da parete (Stilnovo)":
     check abs((lontano.centro - uscitaCavo()).lungo - cavoLungo) < 1e-6
     check posaMinibox().staccata((5.0, 0.0, 30.0), 7).centro.z <= 7 - raggioTesta
     let c = posaMinibox().staccata((6.0, 0.0, 0.0), 7).centro
-    check c.x >= profonditaMinibox + raggioTesta or abs(c.y) >= altezzaCorpo / 2 + raggioTesta or
-          abs(c.z) >= larghezzaMinibox / 2 + raggioTesta
+    check c.x >= profonditaCorpo + raggioTesta or abs(c.y) >= altezzaCorpo / 2 + raggioTesta or
+          abs(c.z) >= larghezzaCorpo / 2 + raggioTesta
   test "lasciata vicino al suo posto, il magnete la riprende":
     let c = centroAttaccata()
     check posaMinibox().staccata((c.x + 1, c.y + 2, c.z), 7).riaggancia.attaccata
