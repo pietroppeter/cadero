@@ -64,7 +64,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .nota-regola { margin: 0; color: var(--muted); font-size: 13.5px; max-width: 70ch; }
 .nota-regola b { color: var(--accent); font-weight: 500; }
 .nota-regola .male { color: #b4472f; }
-/* la lampada: campioni di colore della Tolomeo */
+/* la lampada: campioni di colore della Tolomeo e della Minibox */
 .campioni { display: contents; }
 .campioni[hidden] { display: none; }
 .campione span { display: inline-block; width: 13px; height: 13px; border-radius: 50%;
@@ -118,8 +118,10 @@ __BACK__
       <span class="label">Lampada</span>
       <button id="l-sfera" type="button" aria-pressed="false" title="L'applique con base gialla e sfera di vetro bianco">Sfera</button>
       <button id="l-tolomeo" type="button" aria-pressed="true" title="Artemide Tolomeo Micro da parete (De Lucchi e Fassina) sullo stesso attacco. Trascina il riflettore per girare la testa, lo snodo in cima per spostarla, il gomito per spostare il gomito, il disco per alzare l'attacco">Tolomeo Micro</button>
+      <button id="l-minibox" type="button" aria-pressed="false" title="Stilnovo Minibox da parete (Aulenti e Castiglioni, 1981) sullo stesso attacco: corpo a scatola e testa magnetica. Trascina la testa dal bordo della luce per girarla, dal lato del cavo per staccarla e appoggiarla altrove">Minibox</button>
       <span class="campioni" id="l-colori" hidden></span>
-      <button id="l-rimetti" type="button" hidden title="La Tolomeo torna nella posa di partenza">Rimetti</button>
+      <span class="campioni" id="l-colori-m" hidden></span>
+      <button id="l-rimetti" type="button" hidden title="La lampada torna nella posa di partenza (la Minibox con la testa sul corpo)">Rimetti</button>
     </div>
     <div class="group" id="g-mobile" role="group" aria-label="Mobile">
       <span class="label">Mobile</span>

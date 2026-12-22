@@ -173,6 +173,8 @@ proc newLatheGeometry*(punti: seq[Vector2]; segmenti: int): BufferGeometry {.imp
 proc newConoAperto*(r1, r2, h: float; segmenti: int): BufferGeometry {.importjs: "new THREE.CylinderGeometry(#, #, #, #, 1, true)".}
   ## un tronco di cono senza fondi
 proc newCapsuleGeometry*(r, lunghezza: float; segCap, segGiro: int): BufferGeometry {.importjs: "new THREE.CapsuleGeometry(@)".}
+proc newTuboCurvo*(a, b, c: Vector3; segmenti: int; r: float): BufferGeometry {.importjs: "new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(#, #, #), #, #, 8, false)".}
+  ## un tubo (il cavo della Minibox) lungo una curva da `a` a `c`, tirata verso `b`
 proc newExtrudeGeometry*(s: Shape; params: JsObject): BufferGeometry {.importjs: "new THREE.ExtrudeGeometry(@)".}
 proc newEdgesGeometry*(g: BufferGeometry; soglia = 1.0): BufferGeometry {.importjs: "new THREE.EdgesGeometry(@)".}
 proc dispose*(g: BufferGeometry) {.importjs: "#.dispose()".}

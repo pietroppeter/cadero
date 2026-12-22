@@ -15,7 +15,7 @@
 ## - eventi: tocco = apri/chiudi, pulsanti
 
 import std/[algorithm, math, strutils, tables]
-import model, tolomeo
+import model, tolomeo, minibox
 import js/[three, pagina]
 export model, tables
 export three.quandoThreePronto
@@ -570,6 +570,107 @@ proc boccaNelMondo(): Vector3 =
   ## il centro della bocca del riflettore, nelle coordinate della scena
   snodi.inclina.localToWorld(newVector3(testaAvanti, 0, 0))
 
+# --- la Minibox (Stilnovo, lampada a testa magnetica, facoltativa) -----------------
+# Sullo stesso attacco della Tolomeo: misure, colori e movimenti in `minibox.nim`. Il corpo
+# sta fermo sul muro; la testa è un gruppo con il centro nel centro della cupola (così
+# girando rotola sul magnete) e il cavo si rifà a ogni movimento.
+type MiniScena = object
+  radice, testa, gira, inclina: Group
+  cavo: Mesh
+
+var
+  mini: MiniScena                ## della scena di ora (radice nil: niente lampada)
+  posaM = posaMinibox()          ## come sta la testa (resta cambiando modello)
+  coloreM = 0                    ## l'indice in `coloriMinibox`
+  dMuroM = 90.0                  ## dal centro del corpo al muro di fondo
+  matMinibox, matMagnete, matDiffusore, matCavo: Material
+  faroM: Light                   ## la luce della Minibox: un cono dal diffusore
+
+proc materialiMinibox() =
+  matMinibox = newMeshStandardMaterial(js{color: coloriMinibox[0].hex, metalness: 0.15,
+                                          roughness: 0.18})
+  matMagnete = newMeshStandardMaterial(js{color: 0x3a3c40, metalness: 0.7, roughness: 0.35})
+  matDiffusore = newMeshStandardMaterial(js{color: 0xfffaf0, emissive: 0xffe2a8, emissiveIntensity: 0.6})
+  matCavo = newMeshStandardMaterial(js{color: 0x2a2a2c, roughness: 0.6})
+
+proc coloraMinibox(i: int) =
+  coloreM = i
+  matMinibox.color.setHex(coloriMinibox[i].hex)
+  # ipotesi: il cavo è nero, bianco con la lampada bianca
+  matCavo.color.setHex(if i == 0: 0xe6e4de else: 0x2a2a2c)
+
+proc pezzoM(padre: Object3D; g: BufferGeometry; m: Material; nome: string): Mesh {.discardable.} =
+  geometrie.add g
+  result = newMesh(g, m)
+  result.userData["nome"] = cstring("minibox: " & nome)
+  padre.add(result)
+
+proc v3(p: Punto3): Vector3 = newVector3(p.x, p.y, p.z)
+
+proc cavoMinibox() =
+  ## Il cavo, dall'uscita sul corpo al dietro della testa: attaccata fa un piccolo
+  ## arco sopra il corpo (il resto è dentro); staccata pende, tanto più quanto è lento.
+  let a = uscitaCavo()
+  let b = posaM.retroTesta
+  let d = (b - a).lungo
+  let mezzo = (a + b) * 0.5
+  let tira = if posaM.attaccata: mezzo + (0.0, 2.5, 0.0)
+             else: mezzo - (0.0, sqrt(max(0.0, cavoLungo * cavoLungo - d * d)) / 2, 0.0)
+  let g = newTuboCurvo(v3(a), v3(tira), v3(b), 32, 0.22)
+  if mini.cavo == nil:
+    mini.cavo = newMesh(g, matCavo)
+    mini.cavo.userData["nome"] = cstring"minibox: cavo"
+    mini.radice.add(mini.cavo)
+  else:
+    mini.cavo.geometry.dispose()
+    mini.cavo.geometry = g
+
+proc posaMiniScena() =
+  ## mette la testa come dice `posaM` e rifà il cavo
+  if mini.radice == nil: return
+  let c = posaM.centroTesta
+  mini.testa.position.set(c.x, c.y, c.z)
+  mini.gira.rotation.y = degToRad(posaM.gira)
+  mini.inclina.rotation.z = -degToRad(posaM.inclina)
+  cavoMinibox()
+
+proc costruisciMinibox(base: Part; padre: Object3D; fondo: float) =
+  ## La Minibox sull'attacco della lampada, rivolta verso il letto (−x), come la Tolomeo.
+  let r = newGroup()
+  dMuroM = fondo - (base.y + base.d / 2)
+  r.position.set(base.x + base.w, base.z + base.h / 2, -(base.y + base.d / 2))
+  r.rotation.y = PI                       # x della lampada (via dal muro) = −x del mobile
+  # il corpo: una scatola con gli spigoli davanti arrotondati (profilo di fianco, estruso)
+  let profilo = newShape().roundRect(0, -altezzaCorpo / 2, profonditaMinibox, altezzaCorpo, 1.6)
+  let corpo = newExtrudeGeometry(profilo, js{depth: larghezzaMinibox, bevelEnabled: false,
+                                             curveSegments: 10})
+  corpo.translate(0, 0, -larghezzaMinibox / 2)
+  pezzoM(r, corpo, matMinibox, "corpo")
+  # il magnete dove si appoggia la testa e il foro da cui esce il cavo
+  let c0 = centroAttaccata()
+  pezzoM(r, newCylinderGeometry(1.3, 1.3, 0.12, 20).translate(c0.x, altezzaCorpo / 2 + 0.06, 0),
+         matMagnete, "magnete")
+  let u = uscitaCavo()
+  pezzoM(r, newCylinderGeometry(0.55, 0.55, 0.12, 16).translate(u.x, u.y + 0.06, u.z),
+         matMagnete, "magnete")
+  # la testa: cupola dietro, cilindro, diffusore davanti (asse x)
+  let testa = newGroup(); r.add(testa)
+  let gira = newGroup(); testa.add(gira)
+  let inclina = newGroup(); gira.add(inclina)
+  pezzoM(inclina, newSphereGeometry(raggioTesta, 28, 18), matMinibox, "cupola")
+  pezzoM(inclina, lungoX(raggioTesta, avantiTesta), matMinibox, "testa")
+  pezzoM(inclina, lungoX(raggioTesta * 0.8, 0.2, avantiTesta - 0.1), matDiffusore, "diffusore")
+  faroM = newSpotLight(0xffc98a, 0, 0, degToRad(48), 0.6, 2)
+  faroM.position.set(avantiTesta, 0, 0)
+  let mira = newGroup(); mira.position.set(60, 0, 0)
+  inclina.add(mira); inclina.add(faroM)
+  faroM.target = mira
+  # la presa per il dito: una sfera invisibile più grande della testa
+  pezzoM(inclina, newSphereGeometry(4.5, 14, 10), matPresa, "presa")
+  padre.add(r)
+  mini = MiniScena(radice: r, testa: testa, gira: gira, inclina: inclina)
+  posaMiniScena()
+
 # --- dal modello alla scena -------------------------------------------------------
 proc unitaDi(o: Object3D): Unita =
   ## Il gruppo apribile di un oggetto della scena (salvato in `userData.unit`), o nil.
@@ -584,6 +685,8 @@ proc costruisci(m: Model) =
   group = newGroup(); units = @[]; frontPanel = @[]; walls = @[]; pezzi = @[]; geometrie = @[]
   legni = @[]
   snodi = Snodi(); faro = nil; zMaterasso = 0
+  if mini.cavo != nil: mini.cavo.geometry.dispose()
+  mini = MiniScena(); faroM = nil
   var baseLampada: (Part, Object3D)
   var byName: Table[string, Unita]
   var wrapByName: Table[string, Pezzo]
@@ -645,12 +748,13 @@ proc costruisci(m: Model) =
     else: wrapOf(p).add(obj)
     if p.isFronte: frontPanel.add obj
 
-  # la Tolomeo, sullo stesso attacco della sfera (si vede l'una o l'altra)
+  # la Tolomeo e la Minibox, sullo stesso attacco della sfera (se ne vede una)
   if baseLampada[1] != nil:
     var fondo = 0.0
     for p in m.parts:
       if p.kind == kPanel: fondo = max(fondo, p.y + p.d)
     costruisciTolomeo(baseLampada[0], baseLampada[1].parent, fondo)
+    costruisciMinibox(baseLampada[0], baseLampada[1].parent, fondo)
 
   # le linee guida (es. i bordi e il centro della nicchia): tratteggiate su tutta
   # l'altezza, appena davanti ai frontali; non si muovono nell'esploso
@@ -1199,6 +1303,32 @@ proc posaEtichette() =
     m.etichetta.setAttribute("style", cstring("left:" & $x & "px;top:" & $y & "px"))
   lavagna.innerHTML = cstring(disegno)
 
+proc altezzaLuce(): string =
+  ## la Minibox: a che altezza è il diffusore, e se la testa è attaccata
+  if mini.radice == nil: return ""
+  let z = mini.inclina.localToWorld(newVector3(avantiTesta, 0, 0)).y
+  (if posaM.attaccata: "Testa sul corpo" else: "Testa staccata") & ": luce a " & numero(z) &
+    " cm da terra" & (if zMaterasso > 0: ", " & numero(z - zMaterasso) & " sopra il materasso" else: "")
+
+proc appoggiaMinibox() =
+  ## Lasciata la testa staccata: se è vicina al suo posto il magnete la riprende, se no
+  ## cade finché trova qualcosa sotto (il materasso, il comodino, uno scaffale), ma non
+  ## più in là di dove arriva il cavo (allora resta appesa).
+  posaM = posaM.riaggancia
+  if not posaM.attaccata:
+    var sotto: seq[Object3D]
+    for o in solidi():
+      let n = nomeDi(o)
+      if not n.startsWith("minibox") and not n.startsWith("tolomeo"): sotto.add o
+    let c = mini.testa.getWorldPosition(newVector3())
+    let h = primo(sotto, c, newVector3(0, -1, 0), 400)
+    if h != nil:
+      let giu = c.clone()
+      giu.y = h.point.y + raggioTesta
+      let l = mini.radice.worldToLocal(giu)
+      posaM = posaM.staccata((l.x, l.y, l.z), dMuroM)
+  posaMiniScena()
+
 proc altezzaTesta(): string =
   ## a che altezza è la bocca del riflettore: da terra e sopra il materasso
   if snodi.radice == nil: return ""
@@ -1214,6 +1344,9 @@ proc luci() =
   let accesa = lampadaAccesa and sfera != nil and visibile(sfera)
   let tol = snodi.radice != nil and visibile(snodi.radice)
   if faro != nil: faro.intensity = if not (tol and lampadaAccesa): 0.0 elif sera: 9000.0 else: 2500.0
+  let mb = mini.radice != nil and visibile(mini.radice)
+  if faroM != nil: faroM.intensity = if not (mb and lampadaAccesa): 0.0 elif sera: 7000.0 else: 2000.0
+  matDiffusore.emissiveIntensity = if mb and lampadaAccesa: (if sera: 2.0 else: 0.9) else: 0.05
   matLampadina.emissiveIntensity = if tol and lampadaAccesa: (if sera: 2.0 else: 0.9) else: 0.05
   lucina.position.copy(c)
   cielo.intensity = if sera: 0.12 else: 1.6
@@ -1283,6 +1416,7 @@ proc avviaVisore*(varianti: Table[string, Model]; cartaDaParati: Carta;
   materiali()
   materialiBetulla()
   materialiTolomeo()
+  materialiMinibox()
 
   costruisci(modello)
   box = newBox3().setFromObject(group)
@@ -1347,9 +1481,47 @@ proc avviaVisore*(varianti: Table[string, Model]; cartaDaParati: Carta;
     if davanti != nil and not nomeDi(davanti.`object`).startsWith("tolomeo") and
         davanti.distance < lampada.distance - 0.5: return nil
     lampada
+  # la Minibox (Pietro, 22 dicembre): presa vicino al diffusore la testa gira, presa
+  # vicino al cavo (la metà dietro della testa o il cavo) si stacca e si porta in giro
+  var offM: Punto3              ## dal centro della testa al punto preso (staccando)
+  var offR: Vector3             ## girando: dal punto sull'asse della luce al punto preso
+  var mossaM = false            ## la testa si è mossa davvero (non è solo un tocco)
+  proc presaMinibox(ev: PointerEv): Intersezione =
+    ## la parte della Minibox sotto il dito: un pezzo vero vince sulla presa invisibile
+    mira(ev)
+    var presa: Intersezione = nil
+    for k in ray.intersectObject(mini.radice, true):
+      if not k.`object`.isMesh: continue
+      if nomeDi(k.`object`) == "minibox: presa":
+        if presa == nil: presa = k
+      else: return k
+    presa
   stage.addEventListener("pointerdown", proc (e: Event) =
     let ev = cast[PointerEv](e)
     trascina = ""
+    mossaM = false
+    if mini.radice != nil and visibile(mini.radice) and not misurando() and
+        not premuto(el("t-venatura")):
+      let h = presaMinibox(ev)
+      if h == nil: return
+      let davanti = colpito(ev)
+      if davanti != nil and not nomeDi(davanti.`object`).startsWith("minibox") and
+          davanti.distance < h.distance - 0.5: return
+      let nome = nomeDi(h.`object`).substr("minibox: ".len)
+      if nome in ["corpo", "magnete"]: return       # il corpo è fisso al muro
+      let sullAsse = mini.inclina.worldToLocal(h.point.clone())
+      trascina = if nome == "cavo" or sullAsse.x < 0: "stacca" else: "ruota"
+      controls.enabled = false
+      normaleT = controls.target.clone().sub(camera.position).normalize()
+      pianoT = h.point.clone()
+      let l = mini.radice.worldToLocal(h.point.clone())
+      offM = (l.x, l.y, l.z) - posaM.centroTesta
+      # girando, la testa non deve saltare: si guarda il punto preso, meno quanto sta
+      # fuori dall'asse della luce
+      let d = v3(posaM.direzione)
+      let c = v3(posaM.centroTesta)
+      offR = l.clone().sub(c.clone().addScaledVector(d, l.clone().sub(c).dot(d)))
+      return
     if snodi.radice == nil or not visibile(snodi.radice) or misurando() or
         premuto(el("t-venatura")): return
     let h = presaTolomeo(ev)
@@ -1367,6 +1539,9 @@ proc avviaVisore*(varianti: Table[string, Model]; cartaDaParati: Carta;
     alzataPartenza = alzataT, true)
   proc fineTrascina() =
     if trascina.len > 0: controls.enabled = true
+    if trascina == "stacca" and mossaM:
+      appoggiaMinibox()
+      status.textContent = cstring(altezzaLuce())
     trascina = ""
   canvas.addEventListener("pointerdown", proc (e: Event) =
     let ev = cast[PointerEv](e)
@@ -1407,7 +1582,8 @@ proc avviaVisore*(varianti: Table[string, Model]; cartaDaParati: Carta;
       return
     let h = colpito(ev)
     if h != nil and (nomeDi(h.`object`).startsWith("lampada") or
-                     nomeDi(h.`object`).startsWith("tolomeo")):   # la lampada si accende
+                     nomeDi(h.`object`).startsWith("tolomeo") or
+                     nomeDi(h.`object`).startsWith("minibox")):   # la lampada si accende
       lampadaAccesa = not lampadaAccesa
       luci()
       status.textContent = cstring(if lampadaAccesa: "Lampada accesa" else: "Lampada spenta")
@@ -1419,6 +1595,17 @@ proc avviaVisore*(varianti: Table[string, Model]; cartaDaParati: Carta;
     if trascina.len > 0 and down.attivo and dita == 1:
       let q = suPiano(ev)
       if q == nil: return
+      if trascina in ["ruota", "stacca"]:
+        let l = mini.radice.worldToLocal(q.clone())
+        if trascina == "ruota":
+          l.sub(offR)
+          posaM = posaM.guarda((l.x, l.y, l.z))
+        else:
+          posaM = posaM.staccata((l.x - offM.x, l.y - offM.y, l.z - offM.z), dMuroM)
+        mossaM = true
+        posaMiniScena()
+        status.textContent = cstring(altezzaLuce())
+        return
       case trascina
       of "attacco":
         alzataT = clamp(alzataPartenza + q.y - zPartenza, -30.0, 40.0)
@@ -1475,6 +1662,8 @@ proc avviaVisore*(varianti: Table[string, Model]; cartaDaParati: Carta;
     presa(group)
     if snodi.radice != nil:
       snodi.radice.visible = premuto(tLampada) and lampadaTipo == "tolomeo"
+    if mini.radice != nil:
+      mini.radice.visible = premuto(tLampada) and lampadaTipo == "minibox"
     let on = carta.src.len > 0 and not premuto(tCarta)
     for w in walls: w.material = if on: cartaMat else: mats[kWall]
     luci()
@@ -1494,42 +1683,57 @@ proc avviaVisore*(varianti: Table[string, Model]; cartaDaParati: Carta;
     betulla = not premuto(tBetulla)
     tBetulla.premi(betulla)
     for (m, p) in legni: vestiBetulla(m, p))
-  # la lampada: la Tolomeo Micro (di base, Pietro) o la sfera; per la Tolomeo i colori e "Rimetti"
+  # la lampada: la Tolomeo Micro (di base, Pietro), la Minibox o la sfera; per le prime
+  # due i colori e "Rimetti"
   let tSfera = el("l-sfera")
   let tTolomeo = el("l-tolomeo")
+  let tMinibox = el("l-minibox")
   let tRimetti = el("l-rimetti")
   let campioni = el("l-colori")
+  let campioniM = el("l-colori-m")
   proc mostraLampada() =
     let tol = lampadaTipo == "tolomeo"
-    if tSfera != nil: tSfera.premi(not tol)
+    let mb = lampadaTipo == "minibox"
+    if tSfera != nil: tSfera.premi(not tol and not mb)
     if tTolomeo != nil: tTolomeo.premi(tol)
+    if tMinibox != nil: tMinibox.premi(mb)
     if campioni != nil: campioni.nascosto(not tol)
-    if tRimetti != nil: tRimetti.nascosto(not tol)
+    if campioniM != nil: campioniM.nascosto(not mb)
+    if tRimetti != nil: tRimetti.nascosto(not tol and not mb)
     if not premuto(tLampada): tLampada.premi(true)
     applyToggles()
   if tSfera != nil and tTolomeo != nil:
-    for (b, tipo) in [(tSfera, "sfera"), (tTolomeo, "tolomeo")]:
+    var tipi = @[(tSfera, "sfera"), (tTolomeo, "tolomeo")]
+    if tMinibox != nil: tipi.add (tMinibox, "minibox")
+    for k in 0 ..< tipi.len:
       closureScope:
-        let tipo = tipo
+        let (b, tipo) = tipi[k]
         b.addEventListener("click", proc (ev: Event) =
           lampadaTipo = tipo
           mostraLampada()
-          status.textContent = cstring(if tipo == "tolomeo":
-            "Tolomeo Micro: trascina il riflettore per girare la testa, lo snodo in cima per spostarla, " &
-            "il gomito per spostare il gomito, il disco per alzare l'attacco. " & altezzaTesta()
+          status.textContent = cstring(case tipo
+            of "tolomeo":
+              "Tolomeo Micro: trascina il riflettore per girare la testa, lo snodo in cima per spostarla, " &
+              "il gomito per spostare il gomito, il disco per alzare l'attacco. " & altezzaTesta()
+            of "minibox":
+              "Minibox: trascina la testa dal bordo della luce per girarla, dal lato del cavo per staccarla " &
+              "e appoggiarla dove vuoi (vicino al suo posto il magnete la riprende). " & altezzaLuce()
             else: "Lampada a sfera"))
+  proc campioniHtml(pre: string; colori: seq[(string, int, string, bool)]; scelto: int): string =
+    ## un campione per colore (nome, colore, titolo, matte); "Matte" separa l'edizione speciale
+    for i, (nome, hex, titolo, matte) in colori:
+      if i == 0: result.add "<span class=\"label\">Colore</span>"
+      if matte and not colori[i - 1][3]: result.add "<span class=\"label\">Matte</span>"
+      result.add "<button type=\"button\" class=\"campione\" id=\"" & pre & $i & "\" aria-pressed=\"" &
+            (if i == scelto: "true" else: "false") & "\" title=\"" & titolo & "\">" &
+            "<span style=\"background:#" & toHex(hex, 6).toLowerAscii & "\"></span>" & nome & "</button>"
   if campioni != nil:
-    # un campione per colore: prima le sei finiture ufficiali, poi l'edizione Matte
-    var h = ""
-    for i, c in coloriTolomeo:
-      if i == 0: h.add "<span class=\"label\">Colore</span>"
-      if c.matte and not coloriTolomeo[i - 1].matte: h.add "<span class=\"label\">Matte</span>"
-      let hex = "#" & toHex(c.hex, 6).toLowerAscii
-      let titolo = c.ufficiale & (if c.codice.len > 0: " · " & c.codice else: " · edizione speciale, a parete non confermata")
-      h.add "<button type=\"button\" class=\"campione\" id=\"lc-" & $i & "\" aria-pressed=\"" &
-            (if i == coloreT: "true" else: "false") & "\" title=\"" & titolo & "\">" &
-            "<span style=\"background:" & hex & "\"></span>" & c.nome & "</button>"
-    campioni.html = cstring(h)
+    # prima le sei finiture ufficiali, poi l'edizione Matte
+    var cs: seq[(string, int, string, bool)]
+    for c in coloriTolomeo:
+      cs.add (c.nome, c.hex, c.ufficiale & (if c.codice.len > 0: " · " & c.codice
+                                            else: " · edizione speciale, a parete non confermata"), c.matte)
+    campioni.html = cstring(campioniHtml("lc-", cs, coloreT))
     for i in 0 ..< coloriTolomeo.len:
       closureScope:
         let i = i
@@ -1539,15 +1743,32 @@ proc avviaVisore*(varianti: Table[string, Model]; cartaDaParati: Carta;
           let c = coloriTolomeo[i]
           status.textContent = cstring("Tolomeo Micro " & c.nome.toLowerAscii & " (" & c.ufficiale &
             (if c.codice.len > 0: ", " & c.codice else: "") & ")"))
-  # "Rimetti": la lampada torna nella posa di partenza
+  if campioniM != nil:
+    var cs: seq[(string, int, string, bool)]
+    for c in coloriMinibox: cs.add (c.nome, c.hex, c.ufficiale & " · finitura lucida", false)
+    campioniM.html = cstring(campioniHtml("lm-", cs, coloreM))
+    for i in 0 ..< coloriMinibox.len:
+      closureScope:
+        let i = i
+        el("lm-" & $i).addEventListener("click", proc (ev: Event) =
+          coloraMinibox(i)
+          for j in 0 ..< coloriMinibox.len: el("lm-" & $j).premi(j == i)
+          status.textContent = cstring("Minibox " & coloriMinibox[i].nome.toLowerAscii & " (" &
+                                       coloriMinibox[i].ufficiale & ")"))
+  # "Rimetti": la lampada torna nella posa di partenza (la Minibox con la testa sul corpo)
   if tRimetti != nil:
     tRimetti.addEventListener("click", proc (ev: Event) =
-      posaT = posaLettura(); alzataT = 0
-      posaTolomeo()
-      status.textContent = cstring(altezzaTesta()))
+      if lampadaTipo == "minibox":
+        posaM = posaMinibox()
+        posaMiniScena()
+        status.textContent = cstring(altezzaLuce())
+      else:
+        posaT = posaLettura(); alzataT = 0
+        posaTolomeo()
+        status.textContent = cstring(altezzaTesta()))
   if tSfera != nil: mostraLampada()
   # senza la lampada nel modello (la nostra idea) il gruppo non serve
-  if el("g-lampada") != nil: el("g-lampada").nascosto(snodi.radice == nil)
+  if el("g-lampada") != nil: el("g-lampada").nascosto(snodi.radice == nil and mini.radice == nil)
 
   # cosa fa un tocco sulla scena: apre e chiude, gira la venatura o misura
   const modi = [("t-tocca", "Tocca le parti mobili per aprirle o chiuderle"),

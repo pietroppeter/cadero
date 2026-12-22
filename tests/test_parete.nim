@@ -514,3 +514,31 @@ suite "la Tolomeo Micro da parete (misure Artemide)":
     let p = Posa(gira: -40, basso: 40, alto: 0, testa: 30).conMuro(7)
     for (q, aria) in [(p.gomito, 1.0), (p.snodo, 1.5), (p.bocca, boccaRiflettore / 2)]:
       check (q.u - pernoFuori) * sin(degToRad(-p.gira)) <= 7 - aria + 1e-6
+
+import ../src/cadero/minibox
+suite "la Minibox da parete (Stilnovo)":
+  test "con la testa dritta torna con l'ingombro delle schede (10.3 × 13.8 × 15)":
+    let i = PosaMinibox(attaccata: true).ingombro
+    check abs(i.larghezza - larghezzaMinibox) < 0.01
+    check abs(i.profondita - profonditaMinibox) < 0.01
+    check abs(i.altezza - altezzaMinibox) < 0.01
+  test "le cinque finiture lucide":
+    check coloriMinibox.len == 5
+  test "girando, la testa guarda il punto e la cupola resta sul magnete":
+    let c = centroAttaccata()
+    let p = posaMinibox().guarda((c.x + 10, c.y - 10, c.z - 10))
+    check p.attaccata and p.centroTesta == c
+    check abs(p.gira - 45) < 0.01
+    check p.inclina <= limiteInclina.max
+  test "staccata non va oltre il cavo, né nel muro né dentro il corpo":
+    let lontano = posaMinibox().staccata((200.0, -100.0, 0.0), 7)
+    check not lontano.attaccata
+    check abs((lontano.centro - uscitaCavo()).lungo - cavoLungo) < 1e-6
+    check posaMinibox().staccata((5.0, 0.0, 30.0), 7).centro.z <= 7 - raggioTesta
+    let c = posaMinibox().staccata((6.0, 0.0, 0.0), 7).centro
+    check c.x >= profonditaMinibox + raggioTesta or abs(c.y) >= altezzaCorpo / 2 + raggioTesta or
+          abs(c.z) >= larghezzaMinibox / 2 + raggioTesta
+  test "lasciata vicino al suo posto, il magnete la riprende":
+    let c = centroAttaccata()
+    check posaMinibox().staccata((c.x + 1, c.y + 2, c.z), 7).riaggancia.attaccata
+    check not posaMinibox().staccata((c.x + 20, c.y, c.z), 7).riaggancia.attaccata
