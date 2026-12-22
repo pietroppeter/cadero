@@ -79,8 +79,8 @@ proc centroAttaccata*(): Punto3 =
   (profonditaCorpo + raggioTesta, sopraTesta, 0.0)
 
 proc uscitaCavo*(): Punto3 =
-  ## dove il cavo esce dal corpo: dietro la testa, al centro della faccia davanti
-  (profonditaCorpo, sopraTesta, 0.0)
+  ## dove il cavo esce dal corpo: sopra (Pietro), verso il davanti
+  (profonditaCorpo - 2.0, altezzaCorpo / 2, 0.0)
 
 proc posaMinibox*(): PosaMinibox =
   ## la posa di partenza: attaccata, la luce un po' in giù verso il letto
@@ -98,9 +98,14 @@ proc diffusore*(p: PosaMinibox): Punto3 =
   ## il centro del diffusore, da dove esce la luce
   p.centroTesta + p.direzione * avantiTesta
 
+proc suTesta*(p: PosaMinibox): Punto3 =
+  ## il "su" della testa (perpendicolare alla luce, lunghezza 1)
+  let (g, i) = (degToRad(p.gira), degToRad(p.inclina))
+  (sin(i) * cos(g), cos(i), -sin(i) * sin(g))
+
 proc retroTesta*(p: PosaMinibox): Punto3 =
-  ## il dietro della cupola, dove entra il cavo
-  p.centroTesta - p.direzione * raggioTesta
+  ## dove il cavo entra nella testa: sul dietro della cupola, in alto (a 45°)
+  p.centroTesta + (p.suTesta - p.direzione) * (raggioTesta * sqrt(0.5))
 
 proc ingombro*(p: PosaMinibox): tuple[larghezza, profondita, altezza: float] =
   ## fin dove arriva la lampada (testa attaccata): di lato, dal muro, in altezza

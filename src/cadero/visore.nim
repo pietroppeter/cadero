@@ -608,13 +608,13 @@ proc pezzoM(padre: Object3D; g: BufferGeometry; m: Material; nome: string): Mesh
 proc v3(p: Punto3): Vector3 = newVector3(p.x, p.y, p.z)
 
 proc cavoMinibox() =
-  ## Il cavo, dall'uscita sul corpo al dietro della testa: attaccata non si vede (è
-  ## dietro la testa); staccata pende, tanto più quanto è lento.
+  ## Il cavo, dall'uscita sopra il corpo al dietro della testa (in alto): attaccata fa
+  ## un piccolo arco sopra; staccata pende, tanto più quanto è lento.
   let a = uscitaCavo()
   let b = posaM.retroTesta
   let d = (b - a).lungo
   let mezzo = (a + b) * 0.5
-  let tira = if posaM.attaccata: mezzo + (0.0, 2.5, 0.0)
+  let tira = if posaM.attaccata: mezzo + (0.0, 3.0, 0.0)
              else: mezzo - (0.0, sqrt(max(0.0, cavoLungo * cavoLungo - d * d)) / 2, 0.0)
   let g = newTuboCurvo(v3(a), v3(tira), v3(b), 32, 0.22)
   if mini.cavo == nil:
@@ -624,7 +624,6 @@ proc cavoMinibox() =
   else:
     mini.cavo.geometry.dispose()
     mini.cavo.geometry = g
-  mini.cavo.visible = not posaM.attaccata
 
 proc posaMiniScena() =
   ## mette la testa come dice `posaM` e rifà il cavo
@@ -648,8 +647,11 @@ proc costruisciMinibox(base: Part; padre: Object3D; fondo: float) =
                                              curveSegments: 10})
   corpo.translate(0, 0, -larghezzaCorpo / 2)
   pezzoM(r, corpo, matMinibox, "corpo")
-  # il magnete sulla faccia davanti, dove si appoggia la testa (e da dove esce il cavo)
+  # il magnete sulla faccia davanti, dove si appoggia la testa, e il foro del cavo sopra
   pezzoM(r, lungoX(1.6, 0.12, profonditaCorpo).translate(0, sopraTesta, 0), matMagnete, "magnete")
+  let u = uscitaCavo()
+  pezzoM(r, newCylinderGeometry(0.5, 0.5, 0.12, 16).translate(u.x, u.y + 0.06, u.z),
+         matMagnete, "magnete")
   # la testa: mezza sfera dietro, un anello e il diffusore davanti (asse x)
   let testa = newGroup(); r.add(testa)
   let gira = newGroup(); testa.add(gira)
