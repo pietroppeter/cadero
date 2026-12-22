@@ -3,13 +3,12 @@
 ## luminoso", attaccata con un magnete sulla faccia davanti del corpo e collegata al
 ## corpo con un cavo (come una torcia da minatore).
 ##
-## Fonte: le schede dei rivenditori della versione da parete (archiproducts, arteluce,
-## lightshopping, progettiinluce, crotti; il sito stilnovo.com da qui non si apre):
-## altezza 15, profondità 13.8, diffusore Ø 10.3 (Ø 10 per arteluce); crotti dà anche
-## 7.8; la versione da tavolo è larga 4.5. Corpo in metallo, testa orientabile con
-## aggancio magnetico, LED 8.5-10 W, cinque finiture lucide (bianco, nero, caffè,
-## verde, rosso). I codici delle finiture non ci sono. Come si dividono le misure tra
-## corpo e testa non è scritto: sono `ipotesi` (vedi i test).
+## Fonte: stilnovo.com, "Minibox Parete" (codici 9275-9279, M = 2700 K), con il disegno
+## quotato ufficiale (in mm): corpo 45 × 121 di altezza, 78 dal muro; testa con il
+## diffusore Ø 103 a 138 dal muro; 150 di altezza in tutto (la testa scende sotto il
+## corpo). powerLED 10 W, 545 lm, 3000 o 2700 K, dimmer a taglio di fase, IP20. Cinque
+## finiture lucide. Il resto (la sfera dietro la testa, dove esce il cavo) è `rilevato`
+## in scala dal disegno.
 ##
 ## Due movimenti (Pietro, 22 dicembre): presa vicino al bordo da cui esce la luce, la
 ## testa gira (rotola sul magnete: il dietro è una cupola, il centro resta fermo); presa
@@ -28,24 +27,29 @@ type
     hex*: int            ## il colore nel visore (stimato dalle foto)
 
 const coloriMinibox* = [
-  ColoreMinibox(nome: "Bianco", ufficiale: "Glossy white", hex: 0xf3f1ec),
-  ColoreMinibox(nome: "Nero", ufficiale: "Glossy black", hex: 0x18191b),
-  ColoreMinibox(nome: "Caffè", ufficiale: "Coffee", hex: 0x5a3e2e),
-  ColoreMinibox(nome: "Verde", ufficiale: "Green", hex: 0x2f5e45),
-  ColoreMinibox(nome: "Rosso", ufficiale: "Red", hex: 0xb3262a)]
+  ColoreMinibox(nome: "Bianco", ufficiale: "Polished White 9016 · 9275", hex: 0xf3f1ec),
+  ColoreMinibox(nome: "Nero", ufficiale: "Polished Black 9005 · 9276", hex: 0x18191b),
+  ColoreMinibox(nome: "Toffee", ufficiale: "Polished Toffee 1001 · 9277", hex: 0xc6a874),
+  ColoreMinibox(nome: "Verde", ufficiale: "Polished Green 6002 · 9278", hex: 0x2e8a3a),
+  ColoreMinibox(nome: "Rosso", ufficiale: "Polished Red 3000 · 9279", hex: 0xb8231f)]
 
 const
-  # --- dalle schede (versione da parete) ---
-  diametroTesta* = 10.3         ## il diffusore, Ø
-  profonditaMinibox* = 13.8     ## dal muro alla testa
-  altezzaMinibox* = 15.0        ## il corpo, in verticale
-  # --- ipotesi (tornano con le schede) ---
-  profonditaCorpo* = 7.8        ## ipotesi: la misura 7.8 di crotti, il corpo dal muro
-  larghezzaCorpo* = 4.5         ## ipotesi: come la versione da tavolo
-  altezzaCorpo* = altezzaMinibox
-  raggioTesta* = diametroTesta / 2   ## il dietro della testa è una mezza sfera
-  avantiTesta* = profonditaMinibox - profonditaCorpo - raggioTesta  ## dal centro al diffusore
-  sopraTesta* = 2.0             ## ipotesi: il centro della testa, sopra il centro del corpo
+  # --- dal disegno ufficiale (stilnovo.com) ---
+  larghezzaCorpo* = 4.5
+  altezzaCorpo* = 12.1
+  profonditaCorpo* = 7.8        ## dal muro alla faccia davanti del corpo
+  diametroTesta* = 10.3         ## il disco del diffusore, Ø
+  profonditaMinibox* = 13.8     ## dal muro al davanti del diffusore
+  altezzaMinibox* = 15.0        ## dal sopra del corpo al fondo del disco
+  # --- rilevate in scala dal disegno ---
+  raggioTesta* = diametroTesta / 2
+  raggioSfera* = 2.9            ## rilevato: la sfera dietro il disco, sul magnete
+  spessoreDisco* = 0.5          ## rilevato
+  uscitaCavoX* = 5.3            ## rilevato: dove il cavo esce sopra il corpo, dal muro
+  # --- derivate ---
+  avantiTesta* = profonditaMinibox - profonditaCorpo - raggioSfera  ## dal centro della sfera al davanti del disco
+  sottoTesta* = altezzaMinibox - altezzaCorpo - raggioTesta  ## il centro della testa, sopra il fondo del corpo (con il segno meno: sotto)
+  # --- ipotesi ---
   cavoLungo* = 90.0             ## ipotesi: quanto cavo esce dal corpo con la testa staccata (arriva al materasso)
   agganciaEntro* = 5.0          ## lasciata più vicina di così al suo posto, il magnete la riprende
 
@@ -63,8 +67,8 @@ type
   LimiteMinibox* = tuple[min, max: float]
 
 const
-  limiteInclina*: LimiteMinibox = (-75.0, 75.0)        ## attaccata: oltre, il bordo tocca il corpo
-  limiteGiraMinibox*: LimiteMinibox = (-75.0, 75.0)
+  limiteInclina*: LimiteMinibox = (-60.0, 60.0)        ## attaccata: oltre, il disco tocca il corpo
+  limiteGiraMinibox*: LimiteMinibox = (-70.0, 70.0)
   limiteInclinaStaccata*: LimiteMinibox = (-90.0, 90.0)
 
 proc dentro(x: float; l: LimiteMinibox): float = clamp(x, l.min, l.max)
@@ -75,12 +79,13 @@ proc `*`*(a: Punto3; s: float): Punto3 = (a.x * s, a.y * s, a.z * s)
 proc lungo*(a: Punto3): float = sqrt(a.x * a.x + a.y * a.y + a.z * a.z)
 
 proc centroAttaccata*(): Punto3 =
-  ## la testa attaccata: la cupola appoggiata sulla faccia davanti del corpo, un po' in alto
-  (profonditaCorpo + raggioTesta, sopraTesta, 0.0)
+  ## la testa attaccata: la sfera sul magnete della faccia davanti, in basso (il disco
+  ## scende sotto il corpo, come nel disegno)
+  (profonditaCorpo + raggioSfera, -altezzaCorpo / 2 - sottoTesta, 0.0)
 
 proc uscitaCavo*(): Punto3 =
-  ## dove il cavo esce dal corpo: sopra (Pietro), verso il davanti
-  (profonditaCorpo - 2.0, altezzaCorpo / 2, 0.0)
+  ## dove il cavo esce dal corpo: sopra (Pietro, e il disegno)
+  (uscitaCavoX, altezzaCorpo / 2, 0.0)
 
 proc posaMinibox*(): PosaMinibox =
   ## la posa di partenza: attaccata, la luce un po' in giù verso il letto
@@ -104,8 +109,8 @@ proc suTesta*(p: PosaMinibox): Punto3 =
   (sin(i) * cos(g), cos(i), -sin(i) * sin(g))
 
 proc retroTesta*(p: PosaMinibox): Punto3 =
-  ## dove il cavo entra nella testa: sul dietro della cupola, in alto (a 45°)
-  p.centroTesta + (p.suTesta - p.direzione) * (raggioTesta * sqrt(0.5))
+  ## dove il cavo entra nella testa: sulla sfera, in alto dietro (a 45°)
+  p.centroTesta + (p.suTesta - p.direzione) * (raggioSfera * sqrt(0.5))
 
 proc ingombro*(p: PosaMinibox): tuple[larghezza, profondita, altezza: float] =
   ## fin dove arriva la lampada (testa attaccata): di lato, dal muro, in altezza
@@ -113,9 +118,10 @@ proc ingombro*(p: PosaMinibox): tuple[larghezza, profondita, altezza: float] =
   let d = p.direzione
   proc fin(ce, de: float): float =
     ## fin dove arriva la testa lungo un asse (ce, de: centro e direzione su quell'asse):
-    ## il bordo del diffusore, o la cupola se dietro guarda da quella parte
-    result = max(ce, ce + de * avantiTesta) + raggioTesta * sqrt(max(0.0, 1 - de * de))
-    if de <= 0: result = max(result, ce + raggioTesta)
+    ## il bordo del disco, o la sfera
+    let bordo = raggioTesta * sqrt(max(0.0, 1 - de * de))
+    max([ce + de * avantiTesta + bordo, ce + de * (avantiTesta - spessoreDisco) + bordo,
+         ce + raggioSfera])
   let zmax = max(larghezzaCorpo / 2, fin(c.z, d.z))
   let zmin = min(-larghezzaCorpo / 2, -fin(-c.z, -d.z))
   let ymax = max(altezzaCorpo / 2, fin(c.y, d.y))

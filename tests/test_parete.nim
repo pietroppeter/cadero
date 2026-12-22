@@ -517,16 +517,17 @@ suite "la Tolomeo Micro da parete (misure Artemide)":
 
 import ../src/cadero/minibox
 suite "la Minibox da parete (Stilnovo)":
-  test "con la testa dritta torna con le schede (Ø 10.3, profondità 13.8, altezza 15)":
+  test "con la testa dritta torna con il disegno ufficiale (Ø 103, 138 dal muro, 150 di altezza)":
     let i = PosaMinibox(attaccata: true).ingombro
     check abs(i.larghezza - diametroTesta) < 0.01
     check abs(i.profondita - profonditaMinibox) < 0.01
     check abs(i.altezza - altezzaMinibox) < 0.01
-  test "le cinque finiture lucide":
+  test "le cinque finiture lucide, con il codice":
     check coloriMinibox.len == 5
+    check coloriMinibox.allIt("927" in it.ufficiale)
   test "girando, la testa guarda il punto e la cupola resta sul magnete":
     let c = centroAttaccata()
-    let p = posaMinibox().guarda((c.x + 10, c.y - 10, c.z - 10))
+    let p = posaMinibox().guarda((c.x + 10, c.y - 5, c.z - 10))
     check p.attaccata and p.centroTesta == c
     check abs(p.gira - 45) < 0.01
     check p.inclina <= limiteInclina.max

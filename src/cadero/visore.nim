@@ -489,9 +489,9 @@ proc lungoY(r, l: float; da = 0.0): BufferGeometry =
   result = newCylinderGeometry(r, r, l, 16)
   result.translate(0, da + l / 2, 0)
 
-proc lungoX(r, l: float; da = 0.0): BufferGeometry =
-  ## un cilindro di raggio r lungo l, sull'asse x da `da` in avanti
-  result = newCylinderGeometry(r, r, l, 16)
+proc lungoX(r, l: float; da = 0.0; giro = 16): BufferGeometry =
+  ## un cilindro di raggio r lungo l, sull'asse x da `da` in avanti (`giro` lati)
+  result = newCylinderGeometry(r, r, l, giro)
   result.rotateZ(-PI / 2)
   result.translate(da + l / 2, 0, 0)
 
@@ -589,7 +589,7 @@ var
 proc materialiMinibox() =
   matMinibox = newMeshStandardMaterial(js{color: coloriMinibox[0].hex, metalness: 0.15,
                                           roughness: 0.18})
-  matMagnete = newMeshStandardMaterial(js{color: 0x3a3c40, metalness: 0.7, roughness: 0.35})
+  matMagnete = newMeshStandardMaterial(js{color: 0x1d1e20, metalness: 0.5, roughness: 0.35})
   matDiffusore = newMeshStandardMaterial(js{color: 0xfffaf0, emissive: 0xffe2a8, emissiveIntensity: 0.6})
   matCavo = newMeshStandardMaterial(js{color: 0x2a2a2c, roughness: 0.6})
 
@@ -614,7 +614,8 @@ proc cavoMinibox() =
   let b = posaM.retroTesta
   let d = (b - a).lungo
   let mezzo = (a + b) * 0.5
-  let tira = if posaM.attaccata: mezzo + (0.0, 3.0, 0.0)
+  # attaccata: l'ansa del disegno, 4 cm sopra il corpo e in avanti verso la testa
+  let tira = if posaM.attaccata: (b.x + 3.0, altezzaCorpo / 2 + 11.0, (a.z + b.z) / 2)
              else: mezzo - (0.0, sqrt(max(0.0, cavoLungo * cavoLungo - d * d)) / 2, 0.0)
   let g = newTuboCurvo(v3(a), v3(tira), v3(b), 32, 0.22)
   if mini.cavo == nil:
@@ -640,31 +641,29 @@ proc costruisciMinibox(base: Part; padre: Object3D; fondo: float) =
   dMuroM = fondo - (base.y + base.d / 2)
   r.position.set(base.x + base.w, base.z + base.h / 2, -(base.y + base.d / 2))
   r.rotation.y = PI                       # x della lampada (via dal muro) = −x del mobile
-  # il corpo: una scatola stretta e alta, in verticale, gli spigoli davanti arrotondati
+  # il corpo: una scatola stretta e alta, in verticale, gli spigoli appena arrotondati
   # (profilo di fianco, estruso per la larghezza)
-  let profilo = newShape().roundRect(0, -altezzaCorpo / 2, profonditaCorpo, altezzaCorpo, 1.2)
+  let profilo = newShape().roundRect(0, -altezzaCorpo / 2, profonditaCorpo, altezzaCorpo, 0.4)
   let corpo = newExtrudeGeometry(profilo, js{depth: larghezzaCorpo, bevelEnabled: false,
                                              curveSegments: 10})
   corpo.translate(0, 0, -larghezzaCorpo / 2)
   pezzoM(r, corpo, matMinibox, "corpo")
   # il magnete sulla faccia davanti, dove si appoggia la testa, e il foro del cavo sopra
-  pezzoM(r, lungoX(1.6, 0.12, profonditaCorpo).translate(0, sopraTesta, 0), matMagnete, "magnete")
+  let c0 = centroAttaccata()
+  pezzoM(r, lungoX(1.6, 0.12, profonditaCorpo).translate(0, c0.y, 0), matMagnete, "magnete")
   let u = uscitaCavo()
   pezzoM(r, newCylinderGeometry(0.5, 0.5, 0.12, 16).translate(u.x, u.y + 0.06, u.z),
          matMagnete, "magnete")
-  # la testa: mezza sfera dietro, un anello e il diffusore davanti (asse x)
+  # la testa (asse x): la sfera sul magnete e davanti il disco, con il bordo nero, la
+  # corona del colore della lampada e in mezzo il diffusore (come nel disegno e nelle foto)
   let testa = newGroup(); r.add(testa)
   let gira = newGroup(); testa.add(gira)
   let inclina = newGroup(); gira.add(inclina)
-  var quarto: seq[Vector2]
-  for k in 0 .. 12:
-    let a = PI / 2 * k.float / 12
-    quarto.add newVector2(max(0.01, raggioTesta * sin(a)), -raggioTesta * cos(a))
-  let cupola = newLatheGeometry(quarto, 40)
-  cupola.rotateZ(-PI / 2)                # l'asse y del tornio diventa l'asse x della testa
-  pezzoM(inclina, cupola, matMinibox, "cupola")
-  pezzoM(inclina, lungoX(raggioTesta, avantiTesta), matMinibox, "testa")
-  pezzoM(inclina, lungoX(raggioTesta * 0.86, 0.15, avantiTesta - 0.05), matDiffusore, "diffusore")
+  pezzoM(inclina, newSphereGeometry(raggioSfera, 28, 18), matMinibox, "sfera")
+  let dietroDisco = avantiTesta - spessoreDisco
+  pezzoM(inclina, lungoX(raggioTesta, spessoreDisco, dietroDisco, 48), matMagnete, "bordo")
+  pezzoM(inclina, lungoX(raggioTesta - 0.25, 0.05, avantiTesta - 0.02, 48), matMinibox, "disco")
+  pezzoM(inclina, lungoX(2.3, 0.06, avantiTesta, 40), matDiffusore, "diffusore")
   faroM = newSpotLight(0xffc98a, 0, 0, degToRad(48), 0.6, 2)
   faroM.position.set(avantiTesta, 0, 0)
   let mira = newGroup(); mira.position.set(60, 0, 0)
